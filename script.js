@@ -1,16 +1,15 @@
 /* -------------------- Utilities & Persistence -------------------- */
+// const API_URL = 'http://localhost:5000/api';
+
+const API_URL = 'YOUR_LIVE_BACKEND_URL_WILL_GO_HERE';
+
+// The storage helper is still useful for storing the currently logged-in user session.
 const storage = {
   read(key){ const raw = localStorage.getItem(key); return raw ? JSON.parse(raw) : null; },
   write(key, val){ localStorage.setItem(key, JSON.stringify(val)); }
 };
 
-const DB = {
-  users: storage.read('qa_users') || [],
-  subjects: storage.read('qa_subjects') || [],
-  scores: storage.read('qa_scores') || []
-};
-function persist(){ storage.write('qa_users',DB.users); storage.write('qa_subjects',DB.subjects); storage.write('qa_scores',DB.scores); }
-
+// These helpers remain the same.
 function uid(prefix='id'){ return prefix + '_' + Math.random().toString(36).slice(2, 11); }
 function genCode(){ return Math.random().toString(36).slice(2, 8).toUpperCase(); }
 
@@ -19,10 +18,10 @@ const pages = {
   landing: document.getElementById('landing'),
   teacherAuth: document.getElementById('teacherAuth'),
   studentAuth: document.getElementById('studentAuth'),
-  adminAuth: document.getElementById('adminAuth'), // <-- Added
+  adminAuth: document.getElementById('adminAuth'),
   teacherDash: document.getElementById('teacherDash'),
   studentDash: document.getElementById('studentDash'),
-  adminDash: document.getElementById('adminDash'),   // <-- Added
+  adminDash: document.getElementById('adminDash'),
   overlay: document.getElementById('overlay')
 };
 
@@ -41,6 +40,7 @@ function setCurrentUser(user){
   storage.write('qa_currentUser', currentUser);
   updateHeaderBadge();
 }
+
 function logout(){
   currentUser = null;
   storage.write('qa_currentUser', null);
@@ -62,110 +62,63 @@ function updateHeaderBadge(){
 /* -------------------- Form & Auth Flow -------------------- */
 document.getElementById('openTeacher').addEventListener('click', ()=> showPage(pages.teacherAuth));
 document.getElementById('openStudent').addEventListener('click', ()=> showPage(pages.studentAuth));
-document.getElementById('openAdmin').addEventListener('click', () => showPage(pages.adminAuth)); // <-- Added
+document.getElementById('openAdmin').addEventListener('click', () => showPage(pages.adminAuth));
 document.getElementById('t-back').addEventListener('click', ()=> showPage(pages.landing));
 document.getElementById('s-back').addEventListener('click', ()=> showPage(pages.landing));
-document.getElementById('admin-back').addEventListener('click', () => showPage(pages.landing)); // <-- Added
+document.getElementById('admin-back').addEventListener('click', () => showPage(pages.landing));
 
-document.getElementById('t-switch-register').addEventListener('click', ()=> document.getElementById('teacherRegisterCard').style.display='block');
-document.getElementById('t-to-login').addEventListener('click', ()=> document.getElementById('teacherRegisterCard').style.display='none');
-document.getElementById('s-switch-register').addEventListener('click', ()=> document.getElementById('studentRegisterCard').style.display='block');
-document.getElementById('s-to-login').addEventListener('click', ()=> document.getElementById('studentRegisterCard').style.display='none');
 
-function forgotPasswordFlow(){
-  const email = prompt('Enter your registered email:');
-  if(!email) return;
-  const user = DB.users.find(u=>u.email===email);
-  if(!user) return alert('No account found with this email.');
-  const otp = Math.floor(1000 + Math.random()*9000).toString();
-  alert('Simulated OTP (for demo): ' + otp);
-  const entered = prompt('Enter the OTP sent to your email:');
-  if(entered === otp){
-    const newPass = prompt('Enter new password (min 6 chars):');
-    if(newPass && newPass.length>=6){
-      user.password = newPass;
-      persist();
-      return alert('Password updated successfully. You can now login.');
-    } else return alert('Password not updated (invalid).');
-  } else alert('Incorrect OTP or cancelled.');
-}
-document.getElementById('t-forgot').addEventListener('click', forgotPasswordFlow);
-document.getElementById('s-forgot').addEventListener('click', forgotPasswordFlow);
-
-document.getElementById('teacherRegisterForm').addEventListener('submit', function(e){
-  e.preventDefault();
-  const name = document.getElementById('t-name').value.trim();
-  const dept = document.getElementById('t-dept').value.trim();
-  const email = document.getElementById('t-email').value.trim().toLowerCase();
-  const phone = document.getElementById('t-phone').value.trim();
-  const password = document.getElementById('t-password').value;
-  if(!name||!dept||!email||!phone||!password) return alert('Please fill all required fields.');
-  if(DB.users.some(u=>u.email===email)) return alert('An account with this email already exists.');
-  const user = {id:uid('u'), role:'teacher', name, dept, email, phone, password};
-  DB.users.push(user); persist();
-  alert('Teacher registered successfully. Please login.');
-  this.reset();
-  document.getElementById('teacherRegisterCard').style.display='none';
-});
-
-document.getElementById('studentRegisterForm').addEventListener('submit', function(e){
-  e.preventDefault();
-  const name = document.getElementById('s-name').value.trim();
-  const roll = document.getElementById('s-roll').value.trim();
-  const cls = document.getElementById('s-class').value.trim();
-  const dept = document.getElementById('s-dept').value.trim();
-  const email = document.getElementById('s-email').value.trim().toLowerCase();
-  const password = document.getElementById('s-password').value;
-  const year = document.getElementById('s-year').value;
-  if(!name||!roll||!cls||!dept||!email||!password||!year) return alert('Please fill all required fields.');
-  if(DB.users.some(u=>u.email===email)) return alert('An account with this email already exists.');
-  const user = {id:uid('u'), role:'student', name, roll, class:cls, dept, email, password, year, joinedSubjects:[]};
-  DB.users.push(user); persist();
-  alert('Student registered successfully. Please login.');
-  this.reset();
-  document.getElementById('studentRegisterCard').style.display='none';
-});
-
-document.getElementById('teacherLoginForm').addEventListener('submit', function(e){
-  e.preventDefault();
-  const email = document.getElementById('t-login-email').value.trim().toLowerCase();
-  const pass = document.getElementById('t-login-password').value;
-  const user = DB.users.find(u=>u.email===email && u.password===pass && u.role==='teacher');
-  if(!user) return alert('Invalid credentials or not a teacher account.');
-  setCurrentUser(user);
-  openTeacherDashboard();
-});
-
-document.getElementById('studentLoginForm').addEventListener('submit', function(e){
-  e.preventDefault();
-  const email = document.getElementById('s-login-email').value.trim().toLowerCase();
-  const pass = document.getElementById('s-login-password').value;
-  const user = DB.users.find(u=>u.email===email && u.password===pass && u.role==='student');
-  if(!user) return alert('Invalid credentials or not a student account.');
-  setCurrentUser(user);
-  openStudentDashboard();
-});
-
-// NEW ADMIN LOGIN FORM LISTENER
-document.getElementById('adminLoginForm').addEventListener('submit', function(e) {
+async function handleLogin(e, role) {
     e.preventDefault();
-    const email = document.getElementById('admin-login-email').value.trim().toLowerCase();
-    const pass = document.getElementById('admin-login-password').value;
-    const user = DB.users.find(u => u.email === email && u.password === pass && u.role === 'admin');
 
-    if (!user) return alert('Invalid credentials or not an admin account.');
+    // Determine the correct IDs based on the role
+    const emailId = role === 'admin' ? 'admin-login-email' : `${role[0]}-login-email`;
+    const passwordId = role === 'admin' ? 'admin-login-password' : `${role[0]}-login-password`;
+
+    const emailInput = document.getElementById(emailId);
+    const passwordInput = document.getElementById(passwordId);
     
-    setCurrentUser(user);
-    openAdminDashboard();
-});
+    if (!emailInput || !passwordInput) {
+        console.error("Login form elements not found for role:", role);
+        return;
+    }
 
+    const email = emailInput.value.trim().toLowerCase();
+    const password = passwordInput.value;
+
+    try {
+        const response = await fetch(`${API_URL}/login`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ email, password, role })
+        });
+
+        if (!response.ok) {
+            return alert(`Invalid credentials or not a ${role} account.`);
+        }
+
+        const user = await response.json();
+        setCurrentUser(user);
+        
+        if (role === 'teacher') openTeacherDashboard();
+        if (role === 'student') openStudentDashboard();
+        if (role === 'admin') openAdminDashboard();
+
+    } catch (error) {
+        alert('Could not connect to the server.');
+    }
+}
+
+document.getElementById('teacherLoginForm').addEventListener('submit', (e) => handleLogin(e, 'teacher'));
+document.getElementById('studentLoginForm').addEventListener('submit', (e) => handleLogin(e, 'student'));
+document.getElementById('adminLoginForm').addEventListener('submit', (e) => handleLogin(e, 'admin'));
 
 document.getElementById('logoutTeacher').addEventListener('click', logout);
 document.getElementById('logoutStudent').addEventListener('click', logout);
-document.getElementById('logoutAdmin').addEventListener('click', logout); // <-- Added
+document.getElementById('logoutAdmin').addEventListener('click', logout);
 
 
-/* -------------------- Admin Dashboard Logic (NEW SECTION) -------------------- */
+/* -------------------- Admin Dashboard Logic -------------------- */
 function openAdminDashboard() {
     if (!currentUser || currentUser.role !== 'admin') return alert('Not authorized');
     document.getElementById('adminNameDisplay').innerText = currentUser.name;
@@ -173,34 +126,44 @@ function openAdminDashboard() {
     showPage(pages.adminDash);
 }
 
-function renderUserTables() {
+async function renderUserTables() {
     const teachersBody = document.getElementById('teachersTableBody');
     const studentsBody = document.getElementById('studentsTableBody');
-    teachersBody.innerHTML = '';
-    studentsBody.innerHTML = '';
+    teachersBody.innerHTML = '<tr><td colspan="3">Loading...</td></tr>';
+    studentsBody.innerHTML = '<tr><td colspan="3">Loading...</td></tr>';
 
-    DB.users.forEach(user => {
-        if (user.role === 'admin') return; // Don't show other admins
+    try {
+        const response = await fetch(`${API_URL}/users`);
+        const users = await response.json();
 
-        const tr = document.createElement('tr');
-        tr.innerHTML = `
-            <td style="padding:8px">${escapeHtml(user.name)}</td>
-            <td style="padding:8px">${escapeHtml(user.email)}</td>
-            <td style="padding:8px">
-                <button class="btn-sm ghost" data-action="delete" data-id="${user.id}">Delete</button>
-            </td>
-        `;
+        teachersBody.innerHTML = '';
+        studentsBody.innerHTML = '';
 
-        if (user.role === 'teacher') {
-            teachersBody.appendChild(tr);
-        } else if (user.role === 'student') {
-            studentsBody.appendChild(tr);
-        }
-    });
+        users.forEach(user => {
+            if (user.role === 'admin') return;
+
+            const tr = document.createElement('tr');
+            tr.innerHTML = `
+                <td style="padding:8px">${escapeHtml(user.name)}</td>
+                <td style="padding:8px">${escapeHtml(user.email)}</td>
+                <td style="padding:8px">
+                    <button class="btn-sm ghost" data-action="delete" data-id="${user.id}">Delete</button>
+                </td>
+            `;
+
+            if (user.role === 'teacher') {
+                teachersBody.appendChild(tr);
+            } else if (user.role === 'student') {
+                studentsBody.appendChild(tr);
+            }
+        });
+    } catch (error) {
+        teachersBody.innerHTML = '<tr><td colspan="3">Failed to load users.</td></tr>';
+        studentsBody.innerHTML = '<tr><td colspan="3">Failed to load users.</td></tr>';
+    }
 }
 
-// Add User Form Listener
-document.getElementById('addUserForm').addEventListener('submit', function(e) {
+document.getElementById('addUserForm').addEventListener('submit', async function(e) {
     e.preventDefault();
     const name = document.getElementById('add-user-name').value.trim();
     const email = document.getElementById('add-user-email').value.trim().toLowerCase();
@@ -208,29 +171,38 @@ document.getElementById('addUserForm').addEventListener('submit', function(e) {
     const role = document.getElementById('add-user-role').value;
 
     if (!name || !email || !password) return alert('Please fill all fields.');
-    if (DB.users.some(u => u.email === email)) return alert('A user with this email already exists.');
 
-    const newUser = { id: uid('u'), role, name, email, password };
-    if (role === 'student') newUser.joinedSubjects = [];
+    try {
+        const response = await fetch(`${API_URL}/users`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ id: uid('u'), name, email, password, role })
+        });
 
-    DB.users.push(newUser);
-    persist();
-    alert(`User "${name}" created successfully as a ${role}.`);
-    this.reset();
-    renderUserTables(); // Refresh the tables
+        if (!response.ok) {
+            const err = await response.json();
+            return alert(err.message);
+        }
+
+        alert(`User "${name}" created successfully as a ${role}.`);
+        this.reset();
+        renderUserTables();
+    } catch (error) {
+        alert('Could not connect to the server to add user.');
+    }
 });
 
-// Delete User Listener (using event delegation)
-document.getElementById('adminDash').addEventListener('click', function(e) {
+document.getElementById('adminDash').addEventListener('click', async function(e) {
     const target = e.target;
     if (target.dataset.action === 'delete') {
         const userId = target.dataset.id;
-        const userToDelete = DB.users.find(u => u.id === userId);
-        
-        if (confirm(`Are you sure you want to delete ${userToDelete.name}?`)) {
-            DB.users = DB.users.filter(u => u.id !== userId);
-            persist();
-            renderUserTables();
+        if (confirm(`Are you sure you want to delete this user?`)) {
+            try {
+                await fetch(`${API_URL}/users/${userId}`, { method: 'DELETE' });
+                renderUserTables();
+            } catch (error) {
+                alert('Failed to delete user.');
+            }
         }
     }
 });
@@ -248,115 +220,160 @@ function openTeacherDashboard(){
   showPage(pages.teacherDash);
 }
 
-document.getElementById('createSubjectBtn').addEventListener('click', ()=>{
-  const name = prompt("Enter new subject name:");
-  if(name && name.trim()){
-      const code = genCode();
-      const subject = {id:uid('s'), name: name.trim(), code, teacherId:currentUser.id, modules:[]};
-      DB.subjects.push(subject); persist();
-      renderTeacherSubjects();
-      alert(`Subject "${subject.name}" created. Code: ${code}`);
-  }
+document.getElementById('createSubjectBtn').addEventListener('click', async () => {
+    const name = prompt("Enter new subject name:");
+    if (name && name.trim()) {
+        const subjectData = {
+            id: uid('s'),
+            name: name.trim(),
+            code: genCode(),
+            teacherId: currentUser.id
+        };
+
+        try {
+            await fetch(`${API_URL}/subjects`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(subjectData)
+            });
+            renderTeacherSubjects();
+            alert(`Subject "${subjectData.name}" created. Code: ${subjectData.code}`);
+        } catch (error) {
+            alert('Error: Could not create subject.');
+        }
+    }
 });
 
-function renderTeacherSubjects(){
-  teacherSubjectsEl.innerHTML = '';
-  const subs = DB.subjects.filter(s=>s.teacherId===currentUser.id);
-  noSubjectsEl.style.display = subs.length === 0 ? 'block' : 'none';
-  
-  subs.forEach(sub=>{
-    const card = document.createElement('div');
-    card.className='subject-card';
-    card.innerHTML = `
-      <div>
-        <h3>${escapeHtml(sub.name)}</h3>
-        <div class="subject-meta">Code: <strong class="badge">${sub.code}</strong></div>
-        <div class="muted mt8">${sub.modules.length} modules</div>
-      </div>
-      <div class="subject-actions">
-        <button class="btn-sm btn" data-action="open" data-id="${sub.id}">Manage</button>
-        <button class="btn-sm ghost" data-action="create-module" data-id="${sub.id}">+ Module</button>
-        <button class="btn-sm ghost" data-action="view-scores" data-id="${sub.id}">Analytics</button>
-      </div>
-    `;
-    teacherSubjectsEl.appendChild(card);
-  });
+async function renderTeacherSubjects() {
+    teacherSubjectsEl.innerHTML = '<p class="muted">Loading subjects...</p>';
+    try {
+        const response = await fetch(`${API_URL}/subjects/${currentUser.id}`);
+        const subjects = await response.json();
+
+        teacherSubjectsEl.innerHTML = '';
+        noSubjectsEl.style.display = subjects.length === 0 ? 'block' : 'none';
+
+        subjects.forEach(sub => {
+            const card = document.createElement('div');
+            card.className = 'subject-card';
+            const modules = sub.modules || [];
+            card.innerHTML = `
+              <div>
+                <h3>${escapeHtml(sub.name)}</h3>
+                <div class="subject-meta">Code: <strong class="badge">${sub.code}</strong></div>
+                <div class="muted mt8">${modules.length} modules</div>
+              </div>
+              <div class="subject-actions">
+                <button class="btn-sm btn" data-action="open" data-id="${sub.id}">Manage</button>
+                <button class="btn-sm ghost" data-action="create-module" data-id="${sub.id}">+ Module</button>
+                <button class="btn-sm ghost" data-action="view-scores" data-id="${sub.id}">Analytics</button>
+              </div>
+            `;
+            teacherSubjectsEl.appendChild(card);
+        });
+    } catch (error) {
+        teacherSubjectsEl.innerHTML = '<p class="muted">Error loading subjects.</p>';
+    }
 }
 
-teacherSubjectsEl.addEventListener('click', (ev)=>{
+teacherSubjectsEl.addEventListener('click', async (ev)=>{
   const btn = ev.target.closest('button');
   if(!btn) return;
   const action = btn.dataset.action;
-  const id = btn.dataset.id;
-  const subject = DB.subjects.find(s=>s.id===id);
-  if(!subject) return;
+  const subjectId = btn.dataset.id;
+  
+  if (action === 'open') {
+      openSubjectEditor(subjectId); // This will now open the module manager modal
+  }
 
-  if(action==='open') openSubjectEditor(subject);
-  if(action==='create-module') {
-      const modName = prompt("Enter module name for " + subject.name);
-      if(modName && modName.trim()){
-          const mod = {id:uid('m'), name:modName.trim(), quizzes:[]};
-          subject.modules.push(mod);
-          persist();
-          renderTeacherSubjects();
-          alert("Module created!");
+  if (action === 'create-module') {
+      const modName = prompt("Enter module name:");
+      if (modName && modName.trim()) {
+          const newModule = { id: uid('m'), name: modName.trim(), quizzes: [] };
+          try {
+              await fetch(`${API_URL}/subjects/${subjectId}/modules`, {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ newModule })
+              });
+              alert("Module created!");
+              renderTeacherSubjects();
+          } catch (error) {
+              alert('Error: Could not add module.');
+          }
       }
   }
-  if(action==='view-scores') openScoresViewer(subject);
+
+  if (action === 'view-scores') {
+      openScoresViewer(subjectId);
+  }
+  // We will migrate 'view-scores' next
 });
 
-function openSubjectEditor(subject){
-  openModal(`
-    <h3>Manage: ${escapeHtml(subject.name)}</h3>
-    <div id="moduleContainer"></div>
-    <div style="margin-top:10px"><button id="closeSubjectEditor" class="ghost">Close</button></div>`,
-    ()=>{
-      renderModulesForSubject(subject, true);
-      document.getElementById('closeSubjectEditor').addEventListener('click', closeModal);
+// This function opens the "Manage Subject" modal
+async function openSubjectEditor(subjectId) {
+    try {
+        const response = await fetch(`${API_URL}/subjects/details/${subjectId}`);
+        const subject = await response.json();
 
-      document.getElementById('moduleContainer').addEventListener('click', (e)=>{
-        const el = e.target.closest('button');
-        if(!el) return;
-        const mid = el.dataset.mid;
-        const action = el.dataset.action;
-        if(action === 'create-quiz') openQuizCreator(subject, mid);
-        if(action === 'view-quiz') viewQuizModal(subject, mid);
-      });
+        openModal(`
+            <h3>Manage: ${escapeHtml(subject.name)}</h3>
+            <div id="moduleContainer"></div>
+            <div style="margin-top:10px"><button id="closeSubjectEditor" class="ghost">Close</button></div>`,
+            () => {
+                renderModulesForSubject(subject, true); // 'true' for teacher view
+                document.getElementById('closeSubjectEditor').addEventListener('click', closeModal);
+
+                document.getElementById('moduleContainer').addEventListener('click', (e) => {
+                    const el = e.target.closest('button');
+                    if (!el) return;
+                    const mid = el.dataset.mid;
+                    if (el.dataset.action === 'create-quiz') {
+                        openQuizCreator(subject, mid);
+                    }
+                });
+            }
+        );
+    } catch (error) {
+        alert('Could not fetch subject details.');
     }
-  );
 }
 
-function renderModulesForSubject(subject, teacherView=false){
-  const container = document.getElementById('moduleContainer');
-  if (!container) return;
-  let html = '';
-  if(!subject.modules || subject.modules.length===0) {
-      html = `<div class="muted">No modules yet. Add one from the dashboard.</div>`;
-  } else {
-      html = '<div class="module-list">';
-      subject.modules.forEach(mod=>{
-        const quiz = mod.quizzes && mod.quizzes.length > 0 ? mod.quizzes[mod.quizzes.length-1] : null;
+// This function renders the list of modules inside the modal
+function renderModulesForSubject(subject, isTeacherView) {
+    const container = document.getElementById('moduleContainer');
+    if (!container) return;
+    
+    const modules = subject.modules || [];
+    if (modules.length === 0) {
+        container.innerHTML = `<div class="muted">No modules yet. Add one from the dashboard.</div>`;
+        return;
+    }
+
+    let html = '<div class="module-list">';
+    modules.forEach(mod => {
+        const quiz = mod.quizzes && mod.quizzes.length > 0 ? mod.quizzes[mod.quizzes.length - 1] : null;
         html += `<div class="module-item">
           <div>
             <div style="font-weight:600">${escapeHtml(mod.name)}</div>
           </div>
           <div style="display:flex;gap:8px">
-            ${teacherView ? `<button class="btn btn-sm" data-action="create-quiz" data-mid="${mod.id}">Create Quiz</button>` : ''}
-            ${quiz ? `<button class="ghost btn-sm" data-action="${teacherView ? 'view-quiz' : 'attempt-quiz'}" data-mid="${mod.id}" data-quizid="${quiz.id}">${teacherView ? 'View Quiz' : 'Attempt Quiz'}</button>` : '<span class="muted btn-sm">No Quiz</span>'}
+            ${isTeacherView ? `<button class="btn btn-sm" data-action="create-quiz" data-mid="${mod.id}">Create Quiz</button>` : ''}
+            ${quiz ? `<button class="ghost btn-sm" data-action="${isTeacherView ? 'view-quiz' : 'attempt-quiz'}" data-mid="${mod.id}" data-quizid="${quiz.id}">${isTeacherView ? 'View Quiz' : 'Attempt Quiz'}</button>` : '<span class="muted btn-sm">No Quiz</span>'}
           </div>
         </div>`;
-      });
-      html += '</div>';
-  }
-  container.innerHTML = html;
+    });
+    html += '</div>';
+    container.innerHTML = html;
 }
 
-function openQuizCreator(subject, moduleId){
+// This function opens the 5-question form to create a new quiz
+function openQuizCreator(subject, moduleId) {
     const module = subject.modules.find(m => m.id === moduleId);
     if (!module) return alert('Module not found!');
 
     let formHtml = `<form id="quizCreatorForm">`;
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < 5; i++) { // Create a 5-question form
         formHtml += `<div class="q-card">
             <label><b>Question ${i + 1}</b></label>
             <textarea name="q_text_${i}" required placeholder="Enter the question text"></textarea>
@@ -380,7 +397,7 @@ function openQuizCreator(subject, moduleId){
         </div>`,
         () => {
             document.getElementById('cancelQuizBtn').addEventListener('click', closeModal);
-            document.getElementById('saveQuizBtn').addEventListener('click', () => {
+            document.getElementById('saveQuizBtn').addEventListener('click', async () => {
                 const form = document.getElementById('quizCreatorForm');
                 const formData = new FormData(form);
                 const questions = [];
@@ -402,178 +419,231 @@ function openQuizCreator(subject, moduleId){
                         correct: parseInt(correctIndex, 10)
                     });
                 }
-                const quiz = { id: uid('quiz'), link: `quiz-${genCode()}`, questions, createdAt: new Date().toISOString() };
-                module.quizzes = module.quizzes || [];
-                module.quizzes.push(quiz);
-                persist();
-                alert('Quiz created successfully! Link: ' + quiz.link);
-                closeModal();
-            });
-        }
-    );
-}
+                const quiz = { id: uid('quiz'), questions, createdAt: new Date().toISOString() };
 
-function viewQuizModal(subject, moduleId){
-  const mod = subject.modules.find(m=>m.id===moduleId);
-  if(!mod || !mod.quizzes || !mod.quizzes.length) return alert('No quiz found.');
-  const q = mod.quizzes[mod.quizzes.length-1];
-  let html = `<h3>Quiz: ${q.link}</h3><div class="muted">Created: ${new Date(q.createdAt).toLocaleString()}</div><div style="margin-top:10px">`;
-  q.questions.forEach((qq,idx)=> {
-    html += `<div class="q-card"><div style="font-weight:600">Q${idx+1}: ${escapeHtml(qq.q)}</div>`;
-    qq.options.forEach((opt,o)=> {
-      const mark = (o===qq.correct) ? '<span class="badge" style="background:#e6f7ee;color:var(--accent)">Correct</span>' : '';
-      html += `<div style="margin:6px 0 0 12px">${escapeHtml(opt)} ${mark}</div>`;
-    });
-    html += `</div>`;
-  });
-  html += `</div><div class="form-actions"><button id="closeViewQuiz" class="ghost">Close</button></div>`;
-  openModal(html, ()=> document.getElementById('closeViewQuiz').addEventListener('click', closeModal));
-}
-
-function openScoresViewer(subject){
-    let html = `<h3>Analytics for ${escapeHtml(subject.name)}</h3>`;
-    const quizMap = [];
-    subject.modules.forEach(m => (m.quizzes || []).forEach(q => quizMap.push({ moduleName: m.name, quiz: q })));
-
-    if (quizMap.length === 0) {
-        html += `<div class="muted mt8">No quizzes created yet.</div>`;
-    } else {
-        quizMap.forEach(qm => {
-            const scs = DB.scores.filter(s => s.quizId === qm.quiz.id);
-            const totalAttempts = scs.length;
-            const avgScore = totalAttempts > 0 ? (scs.reduce((acc, s) => acc + s.score, 0) / totalAttempts).toFixed(2) : 'N/A';
-
-            html += `<div style="margin-top:10px;border-top:1px dashed #eee;padding-top:8px">
-                <div style="font-weight:700">${escapeHtml(qm.moduleName)} — ${qm.quiz.link}</div>
-                <div class="muted"><b>${totalAttempts}</b> attempt(s) • Average Score: <b>${avgScore}</b></div>
-                <div style="margin-top:8px">`;
-            if (scs.length === 0) {
-                html += `<div class="muted">No submissions yet.</div>`;
-            } else {
-                html += `<table style="width:100%;border-collapse:collapse;margin-top:6px"><thead><tr><th style="text-align:left;padding:6px;border-bottom:1px solid #eee">Student</th><th style="text-align:left;padding:6px;border-bottom:1px solid #eee">Score</th><th style="text-align:left;padding:6px;border-bottom:1px solid #eee">Time</th></tr></thead><tbody>`;
-                scs.sort((a,b)=>b.score - a.score).forEach(s => {
-                    const stu = DB.users.find(u => u.id === s.studentId);
-                    html += `<tr><td style="padding:6px">${stu ? stu.name + ' (' + (stu.roll || stu.email) + ')' : 'Unknown'}</td><td style="padding:6px">${s.score}</td><td style="padding:6px">${new Date(s.submittedAt).toLocaleString()}</td></tr>`;
-                });
-                html += `</tbody></table>`;
-            }
-            html += `</div></div>`;
-        });
-    }
-    html += `<div class="form-actions"><button id="closeScores" class="ghost">Close</button></div>`;
-    openModal(html, ()=> document.getElementById('closeScores').addEventListener('click', closeModal));
-}
-
-/* -------------------- Student Dashboard Logic -------------------- */
-const studentSubjectsGrid = document.getElementById('studentSubjectsGrid');
-const studentNameDisplay = document.getElementById('studentNameDisplay');
-
-function openStudentDashboard(){
-  if(!currentUser || currentUser.role!=='student') return alert('Not authorized');
-  studentNameDisplay.innerText = currentUser.name;
-  renderStudentSubjects();
-  showPage(pages.studentDash);
-}
-
-document.getElementById('joinBtn').addEventListener('click', ()=>{
-  const code = document.getElementById('joinCodeInput').value.trim().toUpperCase();
-  if(!code) return alert('Please enter a subject code.');
-  const subject = DB.subjects.find(s=>s.code===code);
-  if(!subject) return alert('Invalid subject code.');
-  currentUser.joinedSubjects = currentUser.joinedSubjects || [];
-  if(currentUser.joinedSubjects.includes(subject.id)) return alert('You have already joined this subject.');
-  
-  currentUser.joinedSubjects.push(subject.id);
-  const userInDb = DB.users.find(u => u.id === currentUser.id);
-  if(userInDb) userInDb.joinedSubjects = currentUser.joinedSubjects;
-  persist(); setCurrentUser(currentUser);
-  alert(`Successfully joined "${subject.name}"`);
-  renderStudentSubjects();
-});
-
-function renderStudentSubjects(){
-  studentSubjectsGrid.innerHTML = '';
-  const joinedIds = currentUser.joinedSubjects || [];
-  document.getElementById('noJoined').style.display = joinedIds.length === 0 ? 'block' : 'none';
-
-  joinedIds.forEach(sid=>{
-    const subject = DB.subjects.find(s=>s.id===sid);
-    if(!subject) return;
-    const teacher = DB.users.find(u=>u.id===subject.teacherId);
-    const card = document.createElement('div');
-    card.className = 'subject-card';
-    card.innerHTML = `<div>
-      <h3>${escapeHtml(subject.name)}</h3>
-      <div class="subject-meta">Teacher: ${teacher ? teacher.name : 'Unknown'}</div>
-      <div class="muted mt8">${subject.modules.length} modules</div>
-    </div>
-    <div class="subject-actions">
-      <button class="btn-sm btn" data-action="open" data-id="${subject.id}">View Modules</button>
-      <button class="btn-sm ghost" data-action="leave" data-id="${subject.id}">Leave</button>
-    </div>`;
-    studentSubjectsGrid.appendChild(card);
-  });
-}
-
-studentSubjectsGrid.addEventListener('click', (e)=>{
-  const btn = e.target.closest('button');
-  if(!btn) return;
-  const action = btn.dataset.action;
-  const id = btn.dataset.id;
-  
-  if(action==='open'){
-      const subject = DB.subjects.find(s=>s.id===id);
-      openStudentSubjectView(subject);
-  }
-  if(action==='leave'){
-    if(!confirm('Are you sure you want to leave this subject?')) return;
-    currentUser.joinedSubjects = (currentUser.joinedSubjects || []).filter(x=>x!==id);
-    const userInDb = DB.users.find(u=>u.id===currentUser.id);
-    if(userInDb) userInDb.joinedSubjects = currentUser.joinedSubjects;
-    persist(); setCurrentUser(currentUser);
-    renderStudentSubjects();
-  }
-});
-
-function openStudentSubjectView(subject){
-    openModal(`
-        <h3>Modules in ${escapeHtml(subject.name)}</h3>
-        <div id="moduleContainer"></div>
-        <div class="form-actions"><button id="closeSubView" class="ghost">Close</button></div>`,
-        () => {
-            renderModulesForSubject(subject, false);
-            document.getElementById('closeSubView').addEventListener('click', closeModal);
-            document.getElementById('moduleContainer').addEventListener('click', e => {
-                const button = e.target.closest('button');
-                if (button && button.dataset.action === 'attempt-quiz') {
-                    openQuizAttemptModal(subject.id, button.dataset.quizid);
+                // Send the new quiz to the backend
+                try {
+                    await fetch(`${API_URL}/quizzes`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ subjectId: subject.id, moduleId, quiz })
+                    });
+                    alert('Quiz created successfully!');
+                    closeModal();
+                    renderTeacherSubjects(); // Refresh dashboard to show updated module count
+                } catch (error) {
+                    alert('Error: Could not save quiz.');
                 }
             });
         }
     );
 }
 
-let quizTimerInterval = null;
-function openQuizAttemptModal(subjectId, quizId){
-    const subject = DB.subjects.find(s => s.id === subjectId);
-    if (!subject) return alert('Subject not found');
-    let mod, quiz;
+async function openScoresViewer(subjectId) {
+    openModal(`<h3>Loading Analytics...</h3>`, () => {}); // Show a loading modal immediately
+
+    try {
+        // Fetch both subject details (for quiz names) and scores at the same time
+        const [subjectRes, scoresRes] = await Promise.all([
+            fetch(`${API_URL}/subjects/details/${subjectId}`),
+            fetch(`${API_URL}/scores/subject/${subjectId}`)
+        ]);
+
+        if (!subjectRes.ok || !scoresRes.ok) {
+            throw new Error('Failed to load analytics data.');
+        }
+
+        const subject = await subjectRes.json();
+        const scores = await scoresRes.json();
+
+        let html = `<h3>Analytics for ${escapeHtml(subject.name)}</h3>`;
+        
+        if (!subject.modules || subject.modules.length === 0) {
+            html += `<p class="muted">No modules or quizzes exist for this subject yet.</p>`;
+        } else {
+            // Group scores by quiz for easy display
+            subject.modules.forEach(module => {
+                (module.quizzes || []).forEach(quiz => {
+                    const quizScores = scores.filter(s => s.quizId === quiz.id);
+                    const totalAttempts = quizScores.length;
+                    const avgScore = totalAttempts > 0 
+                        ? (quizScores.reduce((acc, s) => acc + s.score, 0) / totalAttempts).toFixed(2) 
+                        : 'N/A';
+
+                    html += `<div style="margin-top:10px;border-top:1px dashed #eee;padding-top:8px">
+                        <div style="font-weight:700">${escapeHtml(module.name)}</div>
+                        <div class="muted"><b>${totalAttempts}</b> attempt(s) • Average Score: <b>${avgScore}</b></div>`;
+
+                    if (quizScores.length > 0) {
+                        html += `<table style="width:100%;border-collapse:collapse;margin-top:6px">
+                                    <thead>
+                                        <tr>
+                                            <th style="text-align:left;padding:6px;border-bottom:1px solid #eee">Student</th>
+                                            <th style="text-align:left;padding:6px;border-bottom:1px solid #eee">Score</th>
+                                            <th style="text-align:left;padding:6px;border-bottom:1px solid #eee">Time</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>`;
+                        quizScores.forEach(score => {
+                            html += `<tr>
+                                        <td style="padding:6px">${escapeHtml(score.studentName)} (${escapeHtml(score.studentRoll) || 'N/A'})</td>
+                                        <td style="padding:6px">${score.score}</td>
+                                        <td style="padding:6px">${new Date(score.submittedAt).toLocaleString()}</td>
+                                     </tr>`;
+                        });
+                        html += `</tbody></table>`;
+                    }
+                    html += `</div>`;
+                });
+            });
+        }
+
+        html += `<div class="form-actions"><button id="closeScores" class="ghost">Close</button></div>`;
+        
+        // Now update the modal with the final content
+        const modalContent = document.querySelector('.modal');
+        if (modalContent) {
+            modalContent.innerHTML = html;
+            document.getElementById('closeScores').addEventListener('click', closeModal);
+        }
+
+    } catch (error) {
+        const modalContent = document.querySelector('.modal');
+        if (modalContent) {
+            modalContent.innerHTML = `<p>Error loading analytics. Please try again.</p><div class="form-actions"><button id="closeScores" class="ghost">Close</button></div>`;
+            document.getElementById('closeScores').addEventListener('click', closeModal);
+        }
+    }
+}
+
+
+/* -------------------- Student Dashboard Logic (NEWLY UPDATED) -------------------- */
+function openStudentDashboard(){
+  if(!currentUser || currentUser.role!=='student') return alert('Not authorized');
+  document.getElementById('studentNameDisplay').innerText = currentUser.name;
+  renderStudentSubjects(); // This will now fetch data from the server
+  showPage(pages.studentDash);
+}
+
+document.getElementById('joinBtn').addEventListener('click', async () => {
+    const codeInput = document.getElementById('joinCodeInput');
+    const subjectCode = codeInput.value.trim().toUpperCase();
+    if (!subjectCode) return alert('Please enter a subject code.');
+
+    try {
+        const response = await fetch(`${API_URL}/students/join`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ studentId: currentUser.id, subjectCode })
+        });
+        
+        const result = await response.json();
+
+        if (!response.ok) {
+            return alert(`Error: ${result.message}`);
+        }
+
+        alert(result.message);
+        codeInput.value = ''; // Clear the input field
+        renderStudentSubjects(); // Refresh the dashboard
+
+    } catch (error) {
+        alert('Could not connect to the server.');
+    }
+});
+
+async function renderStudentSubjects(){
+  const studentSubjectsGrid = document.getElementById('studentSubjectsGrid');
+  const noJoinedEl = document.getElementById('noJoined');
+  studentSubjectsGrid.innerHTML = '<p class="muted">Loading your subjects...</p>';
+
+  try {
+      const response = await fetch(`${API_URL}/students/${currentUser.id}/subjects`);
+      const subjects = await response.json();
+
+      studentSubjectsGrid.innerHTML = '';
+      noJoinedEl.style.display = subjects.length === 0 ? 'block' : 'none';
+
+      subjects.forEach(subject => {
+          const modules = subject.modules || [];
+          const card = document.createElement('div');
+          card.className = 'subject-card';
+          card.innerHTML = `<div>
+            <h3>${escapeHtml(subject.name)}</h3>
+            <div class="subject-meta">Teacher: ${escapeHtml(subject.teacherName)}</div>
+            <div class="muted mt8">${modules.length} modules</div>
+          </div>
+          <div class="subject-actions">
+            <button class="btn-sm btn" data-action="open" data-id="${subject.id}">View Modules</button>
+            <button class="btn-sm ghost" data-action="leave" data-id="${subject.id}">Leave</button>
+          </div>`;
+          studentSubjectsGrid.appendChild(card);
+      });
+  } catch (error) {
+      studentSubjectsGrid.innerHTML = '<p class="muted">Could not load your subjects.</p>';
+  }
+}
+
+const studentSubjectsGrid = document.getElementById('studentSubjectsGrid');
+
+studentSubjectsGrid.addEventListener('click', (e) => {
+    const btn = e.target.closest('button');
+    if (!btn) return;
+    const action = btn.dataset.action;
+    const subjectId = btn.dataset.id;
+
+    if (action === 'open') {
+        openStudentSubjectView(subjectId);
+    }
+    // 'leave' functionality can be added later
+});
+
+// This function opens the modal for a student to view modules
+async function openStudentSubjectView(subjectId) {
+    try {
+        const response = await fetch(`${API_URL}/subjects/details/${subjectId}`);
+        if (!response.ok) throw new Error('Subject not found');
+        const subject = await response.json();
+
+        openModal(`
+            <h3>Modules in ${escapeHtml(subject.name)}</h3>
+            <div id="moduleContainer"></div>
+            <div class="form-actions"><button id="closeSubView" class="ghost">Close</button></div>`,
+            () => {
+                renderModulesForSubject(subject, false); // 'false' for student view
+                document.getElementById('closeSubView').addEventListener('click', closeModal);
+                document.getElementById('moduleContainer').addEventListener('click', e => {
+                    const button = e.target.closest('button');
+                    if (button && button.dataset.action === 'attempt-quiz') {
+                        // Pass the whole subject object to avoid another fetch
+                        openQuizAttemptModal(subject, button.dataset.quizid);
+                    }
+                });
+            }
+        );
+    } catch (error) {
+        alert(error.message);
+    }
+}
+
+
+// This function opens the quiz for a student to attempt it
+let quizTimerInterval = null; // Keep this outside the function
+function openQuizAttemptModal(subject, quizId) {
+    let module, quiz;
+    // Find the correct module and quiz from the subject data
     for (const m of subject.modules) {
         const q = (m.quizzes || []).find(x => x.id === quizId);
-        if (q) { mod = m; quiz = q; break; }
+        if (q) { module = m; quiz = q; break; }
     }
     if (!quiz) return alert('Quiz not found');
 
-    if (DB.scores.some(s => s.studentId === currentUser.id && s.quizId === quiz.id)) {
-        return alert('You have already attempted this quiz.');
-    }
-
-    // Randomize question order
+    // Randomize question order for each attempt
     const shuffledQuestions = [...quiz.questions].sort(() => Math.random() - 0.5);
 
     let html = `
         <div style="display:flex; justify-content:space-between; align-items:center;">
-            <h3>Quiz: ${escapeHtml(mod.name)}</h3>
+            <h3>Quiz: ${escapeHtml(module.name)}</h3>
             <div id="quizTimer" class="badge" style="font-size:1.1rem; background:var(--accent); color:white;">05:00</div>
         </div>
         <form id="quizAttemptForm">`;
@@ -588,27 +658,42 @@ function openQuizAttemptModal(subjectId, quizId){
     html += `</form>
         <div class="form-actions">
             <button id="submitQuiz" class="btn">Submit Quiz</button>
-            <button id="cancelQuiz" class="ghost">Cancel</button>
         </div>`;
 
     openModal(html, () => {
-        const submitBtn = document.getElementById('submitQuiz');
         const timerEl = document.getElementById('quizTimer');
         let timeLeft = 300; // 5 minutes
 
-        const submitQuizAction = () => {
+        const submitQuizAction = async () => {
             clearInterval(quizTimerInterval);
             let score = 0;
             quiz.questions.forEach(q => {
                 const selected = document.querySelector(`input[name="${q.id}"]:checked`);
                 if (selected && parseInt(selected.value) === q.correct) {
-                    score += 2;
+                    score += 2; // 2 points per correct answer
                 }
             });
-            DB.scores.push({ studentId: currentUser.id, quizId: quiz.id, score, submittedAt: new Date().toISOString() });
-            persist();
-            closeModal();
-            alert(`Quiz submitted! Your score: ${score} out of ${quiz.questions.length * 2}`);
+
+            // *** NEW: Send score to backend ***
+            try {
+                const response = await fetch(`${API_URL}/scores`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        studentId: currentUser.id,
+                        quizId: quiz.id,
+                        subjectId: subject.id,
+                        score: score
+                    })
+                });
+                if (!response.ok) throw new Error('Failed to submit score');
+                
+                alert(`Quiz submitted! Your score: ${score} out of ${quiz.questions.length * 2}`);
+            } catch (error) {
+                alert('Error submitting your score. Please try again.');
+            } finally {
+                closeModal();
+            }
         };
         
         quizTimerInterval = setInterval(() => {
@@ -617,54 +702,45 @@ function openQuizAttemptModal(subjectId, quizId){
             const seconds = (timeLeft % 60).toString().padStart(2, '0');
             timerEl.textContent = `${minutes}:${seconds}`;
             if (timeLeft <= 0) {
-                alert("Time's up! Your quiz will be submitted automatically.");
+                alert("Time's up! Submitting your quiz automatically.");
                 submitQuizAction();
             }
         }, 1000);
         
-        submitBtn.addEventListener('click', submitQuizAction);
-        document.getElementById('cancelQuiz').addEventListener('click', () => {
-            clearInterval(quizTimerInterval);
-            closeModal();
-        });
+        document.getElementById('submitQuiz').addEventListener('click', submitQuizAction);
     });
 }
 
-/* -------------------- Modal utilities -------------------- */
-function openModal(htmlContent, onOpen){
-  const overlay = pages.overlay;
-  overlay.innerHTML = `<div class="modal">${htmlContent}</div>`;
-  overlay.style.display='flex';
-  if(onOpen) onOpen();
-  overlay.onclick = function(e){
-    if(e.target === overlay) {
-        if(quizTimerInterval) clearInterval(quizTimerInterval);
-        closeModal();
-    }
-  };
-}
-function closeModal(){ pages.overlay.style.display='none'; pages.overlay.innerHTML=''; pages.overlay.onclick=null; }
 
-/* -------------------- Helpers -------------------- */
+/* -------------------- Utilities & Init -------------------- */
 function escapeHtml(s){
   if(!s && s!==0) return '';
   return String(s).replace(/[&<>"']/g, (m)=>({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
 }
 
-/* -------------------- Init -------------------- */
+function openModal(htmlContent, onOpen){
+  const overlay = pages.overlay;
+  overlay.innerHTML = `<div class="modal">${htmlContent}</div>`;
+  overlay.style.display='flex';
+  if(onOpen) onOpen();
+}
+
+function closeModal(){
+  pages.overlay.style.display='none';
+  pages.overlay.innerHTML='';
+}
+
 (function init(){
   const cu = storage.read('qa_currentUser');
-  if(cu){
-    const user = DB.users.find(u=>u.id===cu.id);
-    if(user) setCurrentUser(user);
-    else setCurrentUser(null);
+  if (cu) {
+    setCurrentUser(cu);
   }
   
   updateHeaderBadge();
-  if(currentUser){
-    if(currentUser.role==='teacher') openTeacherDashboard();
-    else if(currentUser.role==='student') openStudentDashboard();
-    else if(currentUser.role === 'admin') openAdminDashboard(); // <-- Added
+  if (currentUser) {
+    if (currentUser.role === 'teacher') openTeacherDashboard();
+    else if (currentUser.role === 'student') openStudentDashboard();
+    else if (currentUser.role === 'admin') openAdminDashboard();
   } else {
     showPage(pages.landing);
   }
